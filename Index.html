@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e6b45" />
+  <link rel="manifest" href="manifest.json" />
+  <title>IaAzi</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f6f5f0;
+      color: #1c2420;
+      padding-bottom: 72px;
+    }
+    header {
+      background: #1e6b45;
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+    }
+    header h1 { margin: 0; font-size: 19px; }
+    header p { margin: 2px 0 0; font-size: 12px; opacity: 0.9; }
+    main { max-width: 540px; margin: 14px auto; padding: 0 12px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e1e5e0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1e6b45;
+      background: #e6f3ec;
+      padding: 3px 8px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+    }
+    .title { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+    .meta { margin: 0 0 8px; font-size: 13px; color: #526059; }
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .old { text-decoration: line-through; color: #7c8781; font-size: 13px; margin-right: 6px; }
+    .new { font-size: 18px; font-weight: 800; color: #1e6b45; }
+    button {
+      border: none;
+      background: #1e6b45;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    button:disabled { background: #9eb3a8; cursor: default; }
+    label { display: block; font-size: 12px; font-weight: 600; margin: 8px 0 3px; color: #425049; }
+    input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cfd6d1;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 14px;
+    }
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid #dce1dc;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    nav button {
+      border-radius: 0;
+      background: #fff;
+      color: #526059;
+      padding: 14px;
+      font-size: 14px;
+    }
+    nav button.active { color: #1e6b45; border-top: 3px solid #1e6b45; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>IaAzi</h1>
+    <p>Produse bune la preț redus înainte de expirare · Năvodari</p>
+  </header>
+
+  <main>
+    <section id="clientView"></section>
+
+    <section id="shopView" class="hidden">
+      <form id="addForm" class="card">
+        <div class="title">Adaugă ofertă nouă</div>
+        <label for="shop">Magazin / Fast-food</label>
+        <input id="shop" required placeholder="Ex.: Patiseria Centrală" />
+        <label for="item">Produs și cantitate</label>
+        <input id="item" required placeholder="Ex.: 3 sandvișuri ambalate" />
+        <label for="exp">Expiră pe</label>
+        <input id="exp" type="date" required />
+        <label for="pickup">Ridicare între</label>
+        <input id="pickup" required placeholder="Ex.: 19:00 - 21:00" />
+        <label for="oldPrice">Preț normal (lei)</label>
+        <input id="oldPrice" type="number" min="1" required placeholder="36" />
+        <label for="newPrice">Preț redus (lei)</label>
+        <input id="newPrice" type="number" min="1" required placeholder="16" />
+        <button type="submit" style="width:100%;margin-top:12px;">Publică oferta</button>
+      </form>
+    </section>
+  </main>
+
+  <nav>
+    <button type="button" id="tabClient" class="active">Oferte azi</button>
+    <button type="button" id="tabShop">Mod magazin</button>
+  </nav>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    const KEY = "iaazi_offers_v1";
+    const initial = [
+      {
+        id: 1,
+        shop: "Băcănia de la Colt",
+        item: "2 caserole salată + 2 sandvișuri ambalate",
+        exp: "2026-12-31",
+        pickup: "18:30 - 20:30",
+        oldPrice: 44,
+        newPrice: 19,
+        code: ""
+      }
+    ];
+
+    let offers = JSON.parse(localStorage.getItem(KEY) || "null") || initial;
+    const save = () => localStorage.setItem(KEY, JSON.stringify(offers));
+
+    const clientView = document.getElementById("clientView");
+    const shopView = document.getElementById("shopView");
+    const tabClient = document.getElementById("tabClient");
+    const tabShop = document.getElementById("tabShop");
+
+    function render() {
+      clientView.innerHTML = "";
+      offers.forEach((o) => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = "Expiră: " + o.exp;
+
+        const title = document.createElement("div");
+        title.className = "title";
+        title.textContent = o.item;
+
+        const meta = document.createElement("p");
+        meta.className = "meta";
+        meta.textContent = o.shop + " · Ridicare: " + o.pickup;
+
+        const row = document.createElement("div");
+        row.className = "price-row";
+
+        const prices = document.createElement("div");
+        const oldS = document.createElement("span");
+        oldS.className = "old";
+        oldS.textContent = o.oldPrice + " lei";
+        const newS = document.createElement("span");
+        newS.className = "new";
+        newS.textContent = o.newPrice + " lei";
+        prices.append(oldS, newS);
+
+        const btn = document.createElement("button");
+        if (o.code) {
+          btn.disabled = true;
+          btn.textContent = "Cod: " + o.code;
+        } else {
+          btn.textContent = "Rezervă";
+          btn.onclick = () => {
+            o.code = "IA-" + Math.floor(100 + Math.random() * 900);
+            save();
+            render();
+          };
+        }
+
+        row.append(prices, btn);
+        card.append(badge, title, meta, row);
+        clientView.append(card);
+      });
+    }
+
+    tabClient.onclick = () => {
+      clientView.classList.remove("hidden");
+      shopView.classList.add("hidden");
+      tabClient.classList.add("active");
+      tabShop.classList.remove("active");
+    };
+
+    tabShop.onclick = () => {
+      shopView.classList.remove("hidden");
+      clientView.classList.add("hidden");
+      tabShop.classList.add("active");
+      tabClient.classList.remove("active");
+    };
+
+    document.getElementById("addForm").onsubmit = (e) => {
+      e.preventDefault();
+      offers.unshift({
+        id: Date.now(),
+        shop: document.getElementById("shop").value.trim(),
+        item: document.getElementById("item").value.trim(),
+        exp: document.getElementById("exp").value,
+        pickup: document.getElementById("pickup").value.trim(),
+        oldPrice: Number(document.getElementById("oldPrice").value),
+        newPrice: Number(document.getElementById("newPrice").value),
+        code: ""
+      });
+      e.target.reset();
+      save();
+      render();
+      tabClient.click();
+    };
+
+    render();
+  </script>
+</body>
+</html>
