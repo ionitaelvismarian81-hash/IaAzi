@@ -1,0 +1,8 @@
+{
+  "name": "IaAzi — Oferte locale înainte de expirare",
+  "short_name": "IaAzi",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#1e6b45"
+}
